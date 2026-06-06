@@ -1,0 +1,28 @@
+# EPUB Translator — Default Configuration
+
+ollama:
+  base_url: "http://localhost:11434"
+  model: "qwen3:8b"
+  timeout: 300          # seconds per request
+  temperature: 0.3
+  top_p: 0.9
+
+translation:
+  target_language: "Turkish"
+  target_lang_code: "tr"
+  chunk_min_tokens: 1500
+  chunk_max_tokens: 3000
+  max_retries: 3
+  retry_delay: 5        # seconds
+  workers: 3            # parallel translation workers
+
+storage:
+  db_path: "temp/translation.db"
+  output_dir: "output"
+  temp_dir: "temp"
+
+quality:
+  validate_html: true
+  check_completeness: true
+  min_translation_ratio: 0.5   # translated_len / original_len
+  max_translation_ratio: 3.0
