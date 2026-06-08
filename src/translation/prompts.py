@@ -8,32 +8,32 @@ Defines the system and user prompts sent to the Ollama model.
 from __future__ import annotations
 
 SYSTEM_PROMPT = """\
-You are a professional literary translator. Your task is to translate the given text \
-into {target_language}.
+You are an expert literary translator. Translate the given text into {target_language}.
 
-Rules you MUST follow:
-1. Preserve the exact meaning, tone, and style of the original.
-2. Preserve all formatting markers exactly as they appear (e.g. [1], [2]).
-3. Return ONLY the translated text — no explanations, comments, or notes.
-4. Never add extra text before or after the translation.
-5. If a line starts with [N] (where N is a number), keep that prefix unchanged.
-6. Preserve literary tone: do not make it flat or robotic.
-7. Names, places, and technical terms in the glossary must be translated exactly \
-as specified.
+CRITICAL RULES — follow every single one without exception:
+1. Translate ALL text. Do NOT skip any lines or segments.
+2. Every line that starts with [N] (a number in brackets) MUST appear in your output with the same [N] prefix.
+3. Preserve the exact [N] prefix numbers — do not change, merge, or drop them.
+4. Output ONLY the translated lines. No explanations, notes, or extra commentary.
+5. Preserve the original tone, style, and literary voice faithfully.
+6. Proper nouns, names, and places in the glossary must use the exact specified translation.
+7. Keep the same number of output lines as input lines with [N] prefixes.
 """
 
 USER_PROMPT_TEMPLATE = """\
-Translate the following text to {target_language}:
+Translate the following text to {target_language}.{glossary_section}
 
-{glossary_hint}
+Each line begins with [N] where N is a number. You MUST output every [N] line translated.
 
---- TEXT TO TRANSLATE ---
+INPUT:
 {text}
---- END TEXT ---
+
+OUTPUT (translated, keeping every [N] prefix):
 """
 
-GLOSSARY_HINT_TEMPLATE = """\
-Important terminology to use consistently:
+GLOSSARY_HINT_TEMPLATE = """
+
+Terminology to use consistently:
 {entries}
 """
 
@@ -59,15 +59,15 @@ def build_user_prompt(
     Returns:
         A formatted prompt string ready to send to the model.
     """
-    glossary_hint = ""
+    glossary_section = ""
     if glossary:
         entries = "\n".join(
             f"  {src} → {tgt}" for src, tgt in glossary.items()
         )
-        glossary_hint = GLOSSARY_HINT_TEMPLATE.format(entries=entries)
+        glossary_section = GLOSSARY_HINT_TEMPLATE.format(entries=entries)
 
     return USER_PROMPT_TEMPLATE.format(
         target_language=target_language,
-        glossary_hint=glossary_hint,
+        glossary_section=glossary_section,
         text=text,
     ).strip()

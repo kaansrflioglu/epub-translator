@@ -108,6 +108,7 @@ def translate(
     target_language: Optional[str] = typer.Option(None, "--language", "-l", help="Target language name in English."),
     model: Optional[str] = typer.Option(None, "--model", "-m", help="Ollama model name."),
     workers: Optional[int] = typer.Option(None, "--workers", "-w", help="Number of parallel translation workers."),
+    chunk_max_tokens: Optional[int] = typer.Option(None, "--chunk-max-tokens", help="Max tokens per translation chunk (lower = better for small models, e.g. 500)."),
     output: Optional[Path] = typer.Option(None, "--output", "-o", help="Output directory (default: output/)."),
     db: Optional[Path] = typer.Option(None, "--db", help="SQLite database path for progress."),
     config: Optional[str] = typer.Option(None, "--config", "-c", help="Path to config YAML."),
@@ -169,6 +170,7 @@ def translate(
             target_lang_code=resolved_target,
             model=resolved_model,
             workers=resolved_workers,
+            chunk_max_tokens=chunk_max_tokens or translation_cfg.get("chunk_max_tokens") or 3000,
             output_dir=output_dir,
             db_path=db_path,
             base_url=base_url,
@@ -184,6 +186,7 @@ async def _run_translation(
     target_lang_code: str,
     model: str,
     workers: int,
+    chunk_max_tokens: int,
     output_dir: Path,
     db_path: Path,
     base_url: str,
@@ -239,10 +242,15 @@ async def _run_translation(
 
     # --- Step 4: Create chunks ---
     console.print("\n[bold]Step 3/6:[/bold] Creating translation chunks...")
-    chunker = ChunkManager(book_id=book.book_id)
+    chunk_min_tokens = max(100, chunk_max_tokens // 3)
+    chunker = ChunkManager(
+        book_id=book.book_id,
+        min_tokens=chunk_min_tokens,
+        max_tokens=chunk_max_tokens,
+    )
     chunks = chunker.create_chunks(all_nodes)
     chunks = chunker.merge_small_sections(chunks)
-    console.print(f"[green]✓[/green] {len(chunks)} chunk(s) created")
+    console.print(f"[green]✓[/green] {len(chunks)} chunk(s) created (max {chunk_max_tokens} tokens each)")
 
     # --- Step 5: Database / Resume ---
     db = TranslationDatabase(db_path)

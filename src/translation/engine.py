@@ -64,8 +64,6 @@ class OllamaClient:
             "options": {
                 "temperature": self.temperature,
                 "top_p": self.top_p,
-                # Disable thinking tokens for Qwen3 to get clean output
-                "think": False,
             },
         }
 
@@ -265,33 +263,46 @@ class TranslationEngine:
             [1] Translated text for node 1
             [2] Translated text for node 2
 
+        Uses a greedy multi-line capture: text between [N] and the next [M]
+        marker (or end of response) is treated as node N's translation.
         Falls back to sequential assignment if parsing fails.
         """
-        # Build a mapping: node_id -> translated text
         id_to_node: dict[int, TextNode] = {n.node_id: n for n in chunk.nodes}
-        matches = _NODE_PATTERN.findall(response)
 
-        if matches:
-            for node_id_str, translated in matches:
-                node_id = int(node_id_str)
+        # Split response into segments by [N] markers, capturing multi-line text
+        # Pattern: find [N] then capture everything until next [M] or end
+        segments = re.split(r"(?m)^\[(\d+)\][ \t]*", response)
+        # segments[0] = text before first marker (preamble, discard)
+        # segments[1], segments[2] = ("1", "translated text"), ...
+        parsed_any = False
+        if len(segments) > 1:
+            # Pairs: (node_id_str, translated_text)
+            pairs = list(zip(segments[1::2], segments[2::2]))
+            for node_id_str, translated in pairs:
+                try:
+                    node_id = int(node_id_str)
+                except ValueError:
+                    continue
                 if node_id in id_to_node:
                     id_to_node[node_id].translated_text = translated.strip()
-            # Check if all nodes got a translation
-            missing = [
-                n for n in chunk.nodes if not n.translated_text
-            ]
+                    parsed_any = True
+
+        if parsed_any:
+            # Check for missing nodes
+            missing = [n for n in chunk.nodes if not n.translated_text]
             if missing:
                 logger.warning(
-                    "Chunk '%s': %d node(s) had no translation in response; "
-                    "falling back to sequential assignment.",
+                    "Chunk '%s': %d node(s) missing translation after parse; "
+                    "using original text as fallback.",
                     chunk.chunk_id[:8],
                     len(missing),
                 )
-                self._sequential_fallback(chunk, response)
+                for node in missing:
+                    node.translated_text = node.text
         else:
-            # No [N] markers found — try sequential line assignment
-            logger.debug(
-                "Chunk '%s': no [N] markers found, using sequential assignment.",
+            # No [N] markers found at all — try sequential assignment
+            logger.warning(
+                "Chunk '%s': no [N] markers found in response, using sequential fallback.",
                 chunk.chunk_id[:8],
             )
             self._sequential_fallback(chunk, response)
@@ -299,13 +310,17 @@ class TranslationEngine:
     @staticmethod
     def _sequential_fallback(chunk: Chunk, response: str) -> None:
         """
-        When marker-based parsing fails, split the response by double
-        newlines and assign sequentially to nodes.
+        When marker-based parsing fails entirely, split the response by
+        newlines (single or double) and assign sequentially to nodes.
         """
+        # Try double-newline split first, then single-line
         parts = [p.strip() for p in response.split("\n\n") if p.strip()]
+        if len(parts) < len(chunk.nodes):
+            parts = [p.strip() for p in response.split("\n") if p.strip()]
+
         for i, node in enumerate(chunk.nodes):
             if i < len(parts):
                 node.translated_text = parts[i]
             else:
-                # Leave original as placeholder if we ran out of parts
+                # Leave original text as placeholder if we ran out of parts
                 node.translated_text = node.text

@@ -15,7 +15,7 @@ translation:
   target_language: "English"
   target_lang_code: "en"
   chunk_min_tokens: 1500
-  chunk_max_tokens: 3000
+  chunk_max_tokens: 3000    # For small models (e.g. llama3.2:3b), try 300-500
   max_retries: 3
   retry_delay: 5                     # seconds
   workers: 3                         # parallel translation workers
