@@ -2,19 +2,23 @@
 
 ollama:
   base_url: "http://localhost:11434"
-  model: "qwen3:8b"
-  timeout: 300          # seconds per request
+  model: "qwen3:8b"                  # Default Ollama model to use
+  timeout: 300                       # seconds per request
   temperature: 0.3
   top_p: 0.9
 
 translation:
-  target_language: "Turkish"
-  target_lang_code: "tr"
+  # The default target language settings.
+  # This project supports translating into any language supported by your LLM.
+  # You can change these defaults here or override them at runtime using command line options:
+  # e.g., --target de --language German
+  target_language: "English"
+  target_lang_code: "en"
   chunk_min_tokens: 1500
   chunk_max_tokens: 3000
   max_retries: 3
-  retry_delay: 5        # seconds
-  workers: 3            # parallel translation workers
+  retry_delay: 5                     # seconds
+  workers: 3                         # parallel translation workers
 
 storage:
   db_path: "temp/translation.db"
@@ -24,5 +28,6 @@ storage:
 quality:
   validate_html: true
   check_completeness: true
-  min_translation_ratio: 0.5   # translated_len / original_len
+  min_translation_ratio: 0.5         # translated_len / original_len
   max_translation_ratio: 3.0
+

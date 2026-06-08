@@ -78,10 +78,10 @@ python -m src.cli.main translate [SEÇENEKLER] EPUB_PATH
 ```
 
 **Seçenekler:**
-* `-t, --target TEXT`: Hedef dil kodu (örn: `tr`, `de`, `es`). *[Varsayılan: tr]*
-* `-l, --language TEXT`: İngilizce olarak hedef dil adı (örn: `Turkish`, `German`). *[Varsayılan: Turkish]*
-* `-m, --model TEXT`: Ollama üzerinde çalıştırılacak modelin adı. *[Varsayılan: qwen3:8b]*
-* `-w, --workers INTEGER`: Paralel olarak çalışacak çevirici sayısı. *[Varsayılan: 3]*
+* `-t, --target TEXT`: Hedef dil kodu (örn: `tr`, `de`, `es`). *[Varsayılan: config/default.yaml içindeki değer, yoksa en]*
+* `-l, --language TEXT`: İngilizce olarak hedef dil adı (örn: `Turkish`, `German`). *[Varsayılan: config/default.yaml içindeki değer, yoksa English]*
+* `-m, --model TEXT`: Ollama üzerinde çalıştırılacak modelin adı. *[Varsayılan: config/default.yaml içindeki değer, yoksa qwen3:8b]*
+* `-w, --workers INTEGER`: Paralel olarak çalışacak çevirici sayısı. *[Varsayılan: config/default.yaml içindeki değer, yoksa 3]*
 * `-o, --output PATH`: Çevrilen kitabın kaydedileceği çıktı klasörü. *[Varsayılan: output/]*
 * `--db PATH`: İlerleme durumunu kaydedecek SQLite veritabanı dosyası. *[Varsayılan: temp/translation.db]*
 * `-c, --config TEXT`: Özel yapılandırma YAML dosyasının yolu.
@@ -90,8 +90,11 @@ python -m src.cli.main translate [SEÇENEKLER] EPUB_PATH
 
 **Örnekler:**
 ```bash
-# Standart çeviri (Türkçe'ye, 3 paralel iş parçacığıyla)
-python -m src.cli.main translate roman.epub --target tr
+# Standart çeviri (Özel dil belirtilmezse default.yaml içindeki hedef dile göre çevirir)
+python -m src.cli.main translate roman.epub
+
+# Türkçe'ye çeviri (Komut satırından parametre belirterek)
+python -m src.cli.main translate roman.epub --target tr --language Turkish
 
 # Qwen3 8B yerine farklı bir model ve 5 işçi kullanarak çeviri yapma
 python -m src.cli.main translate roman.epub --target tr --model qwen3:8b --workers 5
@@ -170,8 +173,8 @@ ollama:
   top_p: 0.9                         # Olasılık filtresi
 
 translation:
-  target_language: "Turkish"         # Hedef dilin adı
-  target_lang_code: "tr"             # Hedef dilin kodu
+  target_language: "English"         # Varsayılan hedef dilin adı
+  target_lang_code: "en"             # Varsayılan hedef dilin kodu
   chunk_min_tokens: 1500             # Minimum parça boyutu (token cinsinden)
   chunk_max_tokens: 3000             # Maksimum parça boyutu (token cinsinden)
   max_retries: 3                     # Hata durumunda yeniden deneme sayısı

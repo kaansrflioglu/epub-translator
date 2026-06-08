@@ -86,10 +86,10 @@ def _load_config(config_path: str | None) -> dict:
 @app.command()
 def translate(
     epub_path: Path = typer.Argument(..., help="Path to the EPUB file to translate."),
-    target: str = typer.Option("tr", "--target", "-t", help="Target language code (e.g. tr, de, es)."),
-    target_language: str = typer.Option("Turkish", "--language", "-l", help="Target language name in English."),
-    model: str = typer.Option("qwen3:8b", "--model", "-m", help="Ollama model name."),
-    workers: int = typer.Option(3, "--workers", "-w", help="Number of parallel translation workers."),
+    target: Optional[str] = typer.Option(None, "--target", "-t", help="Target language code (e.g. tr, de, es)."),
+    target_language: Optional[str] = typer.Option(None, "--language", "-l", help="Target language name in English."),
+    model: Optional[str] = typer.Option(None, "--model", "-m", help="Ollama model name."),
+    workers: Optional[int] = typer.Option(None, "--workers", "-w", help="Number of parallel translation workers."),
     output: Optional[Path] = typer.Option(None, "--output", "-o", help="Output directory (default: output/)."),
     db: Optional[Path] = typer.Option(None, "--db", help="SQLite database path for progress."),
     config: Optional[str] = typer.Option(None, "--config", "-c", help="Path to config YAML."),
@@ -113,8 +113,14 @@ def translate(
     output_dir = output or Path(cfg.get("storage", {}).get("output_dir", "output"))
     db_path = db or Path(cfg.get("storage", {}).get("db_path", "temp/translation.db"))
 
-    # Ollama config overrides
+    # Resolve settings (CLI option -> Config file -> Default fallback)
+    translation_cfg = cfg.get("translation", {})
+    resolved_target = target or translation_cfg.get("target_lang_code") or "en"
+    resolved_target_lang = target_language or translation_cfg.get("target_language") or "English"
+
     ollama_cfg = cfg.get("ollama", {})
+    resolved_model = model or ollama_cfg.get("model") or "qwen3:8b"
+    resolved_workers = workers or translation_cfg.get("workers") or 3
     base_url = ollama_cfg.get("base_url", "http://localhost:11434")
     timeout = float(ollama_cfg.get("timeout", 300))
 
@@ -122,9 +128,9 @@ def translate(
         Panel.fit(
             f"[bold cyan]📚 EPUB Translator[/bold cyan]\n"
             f"[dim]File:[/dim] {epub_path.name}\n"
-            f"[dim]Model:[/dim] {model}\n"
-            f"[dim]Target:[/dim] {target_language} ({target})\n"
-            f"[dim]Workers:[/dim] {workers}",
+            f"[dim]Model:[/dim] {resolved_model}\n"
+            f"[dim]Target:[/dim] {resolved_target_lang} ({resolved_target})\n"
+            f"[dim]Workers:[/dim] {resolved_workers}",
             border_style="cyan",
         )
     )
@@ -132,10 +138,10 @@ def translate(
     asyncio.run(
         _run_translation(
             epub_path=epub_path,
-            target_language=target_language,
-            target_lang_code=target,
-            model=model,
-            workers=workers,
+            target_language=resolved_target_lang,
+            target_lang_code=resolved_target,
+            model=resolved_model,
+            workers=resolved_workers,
             output_dir=output_dir,
             db_path=db_path,
             base_url=base_url,
