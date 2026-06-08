@@ -65,3 +65,30 @@ class TestQualityChecker:
         issues = self._check(text, text)
         errors = [i for i in issues if i.severity == "error"]
         assert len(errors) == 0
+
+
+class TestEpubBuilder:
+    def test_sanitize_toc(self):
+        from src.epub_builder.builder import EpubBuilder
+        from ebooklib.epub import Link, Section
+
+        builder = EpubBuilder(original_epub_path="test.epub", run_qa=False)
+        
+        toc = [
+            Link("ch01.xhtml", "Chapter 1", None),
+            (
+                Section("Introduction"),
+                (
+                    Link("ch02.xhtml", "Chapter 2", "ch02"),
+                    Link("ch03.xhtml", "Chapter 3", None),
+                )
+            ),
+            Link("ch04.xhtml", "Chapter 4", ""),
+        ]
+        
+        builder._sanitize_toc(toc)
+        
+        assert toc[0].uid == "nav_link_1"
+        assert toc[1][1][0].uid == "ch02"
+        assert toc[1][1][1].uid == "nav_link_2"
+        assert toc[2].uid == "nav_link_3"

@@ -13,7 +13,9 @@ from pathlib import Path
 
 import ebooklib
 from ebooklib import epub
-from bs4 import BeautifulSoup
+import warnings
+from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
+warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 
 from src.models.schemas import BookDocument, Chapter, EpubMetadata
 

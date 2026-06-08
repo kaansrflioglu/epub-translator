@@ -11,7 +11,9 @@ from __future__ import annotations
 import logging
 from typing import Callable
 
-from bs4 import BeautifulSoup, NavigableString, Tag
+import warnings
+from bs4 import BeautifulSoup, NavigableString, Tag, XMLParsedAsHTMLWarning
+warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 
 from src.models.schemas import Chapter, TextNode
 

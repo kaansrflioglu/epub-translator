@@ -59,6 +59,24 @@ app.add_typer(glossary_app, name="glossary")
 
 console = Console()
 
+_LANG_MAP = {
+    "tr": "Turkish",
+    "en": "English",
+    "de": "German",
+    "es": "Spanish",
+    "fr": "French",
+    "it": "Italian",
+    "ru": "Russian",
+    "zh": "Chinese",
+    "ja": "Japanese",
+    "ko": "Korean",
+    "pt": "Portuguese",
+    "nl": "Dutch",
+    "pl": "Polish",
+    "ar": "Arabic",
+    "hi": "Hindi",
+}
+
 
 def _setup_logging(verbose: bool) -> None:
     level = logging.DEBUG if verbose else logging.INFO
@@ -116,7 +134,16 @@ def translate(
     # Resolve settings (CLI option -> Config file -> Default fallback)
     translation_cfg = cfg.get("translation", {})
     resolved_target = target or translation_cfg.get("target_lang_code") or "en"
-    resolved_target_lang = target_language or translation_cfg.get("target_language") or "English"
+    if target_language is not None:
+        resolved_target_lang = target_language
+    elif target is not None:
+        resolved_target_lang = _LANG_MAP.get(target.lower(), "English")
+    else:
+        config_lang = translation_cfg.get("target_language")
+        if config_lang:
+            resolved_target_lang = config_lang
+        else:
+            resolved_target_lang = _LANG_MAP.get(resolved_target.lower(), "English")
 
     ollama_cfg = cfg.get("ollama", {})
     resolved_model = model or ollama_cfg.get("model") or "qwen3:8b"
@@ -178,6 +205,18 @@ async def _run_translation(
             "[yellow]Make sure Ollama is running: [bold]ollama serve[/bold][/yellow]"
         )
         raise typer.Exit(1)
+
+    # Check if the specific model exists
+    if not await client.check_model_exists():
+        available = await client.get_available_models()
+        available_str = ", ".join(f"[bold cyan]{m}[/bold cyan]" for m in available) if available else "None found"
+        console.print(
+            f"[red]Error: Model '{model}' not found in Ollama.[/red]\n"
+            f"[yellow]Available models: {available_str}[/yellow]\n"
+            f"[dim]To install this model, run: ollama pull {model}[/dim]"
+        )
+        raise typer.Exit(1)
+
     console.print(f"[green]✓[/green] Ollama connected — model: [bold]{model}[/bold]")
 
     # --- Step 2: Parse EPUB ---

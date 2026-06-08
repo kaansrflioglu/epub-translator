@@ -89,6 +89,49 @@ class OllamaClient:
         except Exception:
             return False
 
+    async def check_model_exists(self) -> bool:
+        """Return True if the configured model exists in Ollama's local tags."""
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                r = await client.get(f"{self.base_url}/api/tags")
+                if r.status_code != 200:
+                    return False
+                data = r.json()
+                models = data.get("models", [])
+                
+                # Collect both 'name' and 'model' attributes from the tags response
+                model_names = set()
+                for m in models:
+                    if "name" in m:
+                        model_names.add(m["name"])
+                    if "model" in m:
+                        model_names.add(m["model"])
+                
+                # Check exact match
+                if self.model in model_names:
+                    return True
+                
+                # Check with ':latest' suffix if no tag is specified in the model name
+                if ":" not in self.model:
+                    if f"{self.model}:latest" in model_names:
+                        return True
+                    
+                return False
+        except Exception:
+            return False
+
+    async def get_available_models(self) -> list[str]:
+        """Fetch list of available models from Ollama."""
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                r = await client.get(f"{self.base_url}/api/tags")
+                if r.status_code == 200:
+                    data = r.json()
+                    return [m.get("name") for m in data.get("models", []) if m.get("name")]
+        except Exception:
+            pass
+        return []
+
 
 class TranslationEngine:
     """

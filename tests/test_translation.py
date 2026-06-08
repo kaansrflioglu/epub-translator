@@ -63,6 +63,77 @@ class TestOllamaClient:
         result = await client.health_check()
         assert result is False
 
+    @pytest.mark.asyncio
+    async def test_check_model_exists_success(self):
+        client = OllamaClient(model="qwen3:8b")
+        with patch("httpx.AsyncClient") as mock_cls:
+            mock_instance = AsyncMock()
+            mock_cls.return_value.__aenter__ = AsyncMock(return_value=mock_instance)
+            mock_cls.return_value.__aexit__ = AsyncMock(return_value=False)
+            mock_response = MagicMock(status_code=200)
+            mock_response.json.return_value = {
+                "models": [
+                    {"name": "llama3.2:3b", "model": "llama3.2:3b"},
+                    {"name": "qwen3:8b", "model": "qwen3:8b"},
+                ]
+            }
+            mock_instance.get.return_value = mock_response
+            result = await client.check_model_exists()
+            assert result is True
+
+    @pytest.mark.asyncio
+    async def test_check_model_exists_latest_fallback(self):
+        client = OllamaClient(model="qwen3")
+        with patch("httpx.AsyncClient") as mock_cls:
+            mock_instance = AsyncMock()
+            mock_cls.return_value.__aenter__ = AsyncMock(return_value=mock_instance)
+            mock_cls.return_value.__aexit__ = AsyncMock(return_value=False)
+            mock_response = MagicMock(status_code=200)
+            mock_response.json.return_value = {
+                "models": [
+                    {"name": "qwen3:latest", "model": "qwen3:latest"},
+                ]
+            }
+            mock_instance.get.return_value = mock_response
+            result = await client.check_model_exists()
+            assert result is True
+
+    @pytest.mark.asyncio
+    async def test_check_model_exists_not_found(self):
+        client = OllamaClient(model="qwen3.2:3b")
+        with patch("httpx.AsyncClient") as mock_cls:
+            mock_instance = AsyncMock()
+            mock_cls.return_value.__aenter__ = AsyncMock(return_value=mock_instance)
+            mock_cls.return_value.__aexit__ = AsyncMock(return_value=False)
+            mock_response = MagicMock(status_code=200)
+            mock_response.json.return_value = {
+                "models": [
+                    {"name": "llama3.2:3b", "model": "llama3.2:3b"},
+                    {"name": "qwen3:8b", "model": "qwen3:8b"},
+                ]
+            }
+            mock_instance.get.return_value = mock_response
+            result = await client.check_model_exists()
+            assert result is False
+
+    @pytest.mark.asyncio
+    async def test_get_available_models(self):
+        client = OllamaClient()
+        with patch("httpx.AsyncClient") as mock_cls:
+            mock_instance = AsyncMock()
+            mock_cls.return_value.__aenter__ = AsyncMock(return_value=mock_instance)
+            mock_cls.return_value.__aexit__ = AsyncMock(return_value=False)
+            mock_response = MagicMock(status_code=200)
+            mock_response.json.return_value = {
+                "models": [
+                    {"name": "llama3.2:3b"},
+                    {"name": "qwen3:8b"},
+                ]
+            }
+            mock_instance.get.return_value = mock_response
+            result = await client.get_available_models()
+            assert result == ["llama3.2:3b", "qwen3:8b"]
+
 
 class TestTranslationEngine:
     def _make_engine_with_mock(self, response: str) -> TranslationEngine:

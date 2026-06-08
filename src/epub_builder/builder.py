@@ -15,7 +15,9 @@ from pathlib import Path
 
 import ebooklib
 from ebooklib import epub
-from bs4 import BeautifulSoup
+import warnings
+from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
+warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 
 from src.models.schemas import BookDocument, Chapter
 
@@ -183,6 +185,9 @@ class EpubBuilder:
         # Load the original EPUB to preserve all non-text items
         original_book = epub.read_epub(str(self.original_path))
 
+        # Sanitize TOC to assign missing UIDs before writing
+        self._sanitize_toc(original_book.toc)
+
         # QA pass
         qa_issues: list[QualityIssue] = []
         for chapter in book.chapters:
@@ -240,6 +245,26 @@ class EpubBuilder:
     # ------------------------------------------------------------------
     # Private helpers
     # ------------------------------------------------------------------
+
+    def _sanitize_toc(self, toc_list: list, counter: list[int] | None = None) -> None:
+        """Recursively ensure all Link objects in the TOC have a valid, non-None uid."""
+        if counter is None:
+            counter = [0]
+
+        from ebooklib.epub import Link
+
+        for item in toc_list:
+            if isinstance(item, Link):
+                if not item.uid:
+                    counter[0] += 1
+                    item.uid = f"nav_link_{counter[0]}"
+            elif isinstance(item, tuple) and len(item) == 2:
+                # Typically (Section, sub_toc)
+                _, sub_toc = item
+                if isinstance(sub_toc, (list, tuple)):
+                    self._sanitize_toc(sub_toc, counter)
+            elif isinstance(item, list):
+                self._sanitize_toc(item, counter)
 
     def _inject_translations(
         self,

@@ -167,8 +167,11 @@ class ChunkManager:
     def _make_chunk(
         self, chapter_id: str, nodes: list[TextNode], tokens: int
     ) -> Chunk:
+        import hashlib
+        node_ids_str = ",".join(str(n.node_id) for n in nodes)
+        chunk_id = hashlib.sha1(f"{self.book_id}:{chapter_id}:{node_ids_str}".encode()).hexdigest()[:12]
         return Chunk(
-            chunk_id=str(uuid.uuid4()),
+            chunk_id=chunk_id,
             chapter_id=chapter_id,
             book_id=self.book_id,
             nodes=list(nodes),
